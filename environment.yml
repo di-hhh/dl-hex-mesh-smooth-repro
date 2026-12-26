@@ -1,0 +1,5 @@
+name: dlhex
+dependencies:
+  - python=3.11
+  - pip
+# Install the NVIDIA wheel and this package with pip after activation (see README).

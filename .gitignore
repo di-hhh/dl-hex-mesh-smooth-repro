@@ -1,0 +1,21 @@
+# Raw meshes, processed datasets and local runs are never distributed with code.
+/data/
+/runs/
+/wandb/
+.wandb/
+*.mesh
+*.npz
+*.pt
+*.pth
+*.zip
+*.log
+.env
+.env.*
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+dist/
+build/
