@@ -3,6 +3,8 @@
 import argparse
 import platform
 from collections import Counter
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +24,26 @@ from .sources import DIGEST, URL, livesu2015
 from .splitting import assign, validate
 
 
+@dataclass(frozen=True)
+class Recipe:
+    """Replace a single operation without changing the split, archive or training code.
+
+    For alternative data or algorithms, supply a distinct 'recipe' name in the config
+    and update the corresponding audit definitions before reporting any comparisons.
+    """
+
+    reference: Callable = improve_reference
+    perturb: Callable = disturb
+    label: Callable = relative_recovery
+    represent: Callable = point_clouds
+    quality: Callable = summarize
+    reader: Callable = read_mesh
+    split: Callable = assign
+
+
+BASELINE = Recipe()
+
+
 def _save(root, path, **arrays):
     dest = root / path
     dest.parent.mkdir(exist_ok=True, parents=True)
@@ -38,9 +60,9 @@ def _orientation_check(xyz, cells, name):
         )
 
 
-def process_one(src, record, cfg, root):
+def process_one(src, record, cfg, root, recipe=BASELINE):
     name = record["name"]
-    raw = read_mesh(src)
+    raw = recipe.reader(src)
     mesh, ids = compact(raw)
     cells = mesh.cells
     topo = build_topology(mesh)
@@ -59,14 +81,14 @@ def process_one(src, record, cfg, root):
     if record["overflow"]:
         raise ValueError(f"{name}: {record['overflow']} over width, max={degrees.max()}")
     _orientation_check(mesh.xyz, cells, name)
-    record["before"] = summarize(mesh.xyz, cells)
-    ref, report = improve_reference(mesh, topo, **cfg["reference"])
+    record["before"] = recipe.quality(mesh.xyz, cells)
+    ref, report = recipe.reference(mesh, topo, **cfg["reference"])
     if not np.array_equal(mesh.xyz[topo.boundary], ref[topo.boundary]):
         raise ValueError("Reference pass moved boundary")
     if report["accepted_scale"]:
         _orientation_check(ref, cells, name)
     record["optimization"] = report
-    record["after"] = summarize(ref, cells)
+    record["after"] = recipe.quality(ref, cells)
     graph = {}
     for key in ("incident", "neighbors", "edge_neighbors"):
         csr = getattr(topo, key)
@@ -89,9 +111,9 @@ def process_one(src, record, cfg, root):
     pairs = []
     for r in range(repeats):
         seed = sample_seed(cfg["seed"], name, r)
-        initial = disturb(ref, topo, seed, **disturbance)
-        labels = relative_recovery(initial, ref, topo.neighbors)[centers].astype(np.float32)
-        clouds = point_clouds(initial, topo.neighbors, centers, cfg["points"])
+        initial = recipe.perturb(ref, topo, seed, **disturbance)
+        labels = recipe.label(initial, ref, topo.neighbors)[centers].astype(np.float32)
+        clouds = recipe.represent(initial, topo.neighbors, centers, cfg["points"])
         if (
             not np.isfinite(labels).all()
             or not np.isfinite(clouds).all()
@@ -107,7 +129,7 @@ def process_one(src, record, cfg, root):
             centers=centers,
         )
         # Keep inverted disturbed examples. Never use their shape as regression label.
-        pair.update(seed=seed, repeat=r, quality=summarize(initial, cells))
+        pair.update(seed=seed, repeat=r, quality=recipe.quality(initial, cells))
         pairs.append(pair)
     record["pairs"] = pairs
     print(
@@ -118,22 +140,27 @@ def process_one(src, record, cfg, root):
     )
 
 
-def produce(cfg, paths):
-    plan = assign(paths, cfg["groups"])
+def produce(cfg, paths, *, recipe=BASELINE):
+    if recipe != BASELINE and not cfg.get("recipe"):
+        raise ValueError("Supply a unique recipe name for non-baseline data production")
+    plan = recipe.split(paths, cfg["groups"])
+    validate(plan)
     root = Path(cfg["output"])
     if root.exists():
         raise FileExistsError(f"Dataset already exists: {root}. Choose a new output version.")
     staging = root.with_name(root.name + ".building")
     staging.mkdir(parents=True, exist_ok=False)
     for src, record in zip(sorted(paths), plan, strict=True):
-        process_one(src, record, cfg, staging)
+        process_one(src, record, cfg, staging, recipe)
     counts = Counter()
     for mesh in plan:
         counts[mesh["split"]] += mesh["interior"] * len(mesh["pairs"])
     info = {
         "version": 1,
-        "source_url": URL,
-        "source_zip_sha256": DIGEST,
+        "source_url": URL if cfg["source"] == "livesu2015" else cfg.get("source_url"),
+        "source_zip_sha256": DIGEST
+        if cfg["source"] == "livesu2015"
+        else cfg.get("source_zip_sha256"),
         "software": {
             "python": platform.python_version(),
             "numpy": np.__version__,

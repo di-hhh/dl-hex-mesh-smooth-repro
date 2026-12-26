@@ -7,7 +7,7 @@ from scipy.sparse import csr_matrix
 
 from .io import HexMesh
 
-# Standard unit cube, bottom and top both CCW looking down +z.
+# Standard unit cube, bottom and top both CCW when viewed from +z.
 CUBE = np.array(
     [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]],
     dtype=np.float64,

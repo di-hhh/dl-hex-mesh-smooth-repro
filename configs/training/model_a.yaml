@@ -1,0 +1,18 @@
+data: data/processed/liu-a-v1
+output: runs/model_a
+device: cuda
+seed: 20231224
+training:
+  epochs: 100
+  batch_size: 128
+  lr: 0.0001
+  adam_eps: 0.0000001
+  rotate: true
+model:
+  points: 50
+  point_widths: [64, 64, 64, 128, 1024]
+  hidden: [512, 256]
+  layer_eps: 0.001
+tracking:
+  mode: local
+  project: dlhex-model-a
