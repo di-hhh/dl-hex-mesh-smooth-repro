@@ -1,6 +1,6 @@
 # Liu 2023 · 六面体网格局部平滑 Model A
 
-[论文](https://ssrn.com/abstract=4554459) · [数据生产](docs/data.md) · [数据审计表](docs/data-audit.md) · [模型与实验决策](docs/model-a.md) · [训练前验收](docs/preflight.md)
+[训练、验证与测试报告](docs/model-a-results.md) · [论文](https://ssrn.com/abstract=4554459) · [数据生产](docs/data.md) · [数据审计表](docs/data-audit.md) · [模型与实验决策](docs/model-a.md) · [训练前验收](docs/preflight.md)
 
 在固定边界与连接关系下，使用局部邻域点云预测中心节点的三维相对位移。独立实现论文 Table I 六项节点质量指标。当前版本限于位移回归基线。
 
